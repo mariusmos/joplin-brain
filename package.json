@@ -26,7 +26,8 @@
     "joplin-plugin"
   ],
   "files": [
-    "publish"
+    "publish",
+    "screenshots"
   ],
   "devDependencies": {
     "@types/adm-zip": "^0.5.8",
