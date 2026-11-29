@@ -56,9 +56,8 @@ There is no dry run. Run it manually, and only once you have a backup.
 
 ### Archiver (Archive)
 
-![Archive button in the note toolbar](https://raw.githubusercontent.com/mariusmos/joplin-brain/main/screenshots/archive-button.png)
+![Archive button in the note toolbar](https://github.com/mariusmos/joplin-brain/blob/main/screenshots/archive-button2.png)
 
-![Archive2 button in the note toolbar](https://github.com/mariusmos/joplin-brain/blob/main/screenshots/archive-button.png)
 
 Moves the selected notes to `Archives/archive_<year>`. The path is configurable, with the
 variables `{YYYY}`, `{YY}`, `{MM}` and `{DD}`, and missing notebooks are created. The date used can
