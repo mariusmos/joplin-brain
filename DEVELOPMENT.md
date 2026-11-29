@@ -416,6 +416,14 @@ Structure enforcement, même s'il n'est pas listé dans la note Structure.
 Chaque archivage est noté dans le « Journal organisation ». Code :
 `archive/archive.ts`, logique pure dans `archive/archivePlan.ts`.
 
+### Supprimer
+
+Bouton « Supprimer » dans la barre de la note, à côté d'« Archiver », aussi dans Outils >
+Organisation et dans le panneau mobile. Envoie la note, ou les notes sélectionnées, à la Corbeille,
+sans boîte de confirmation ; chaque suppression est notée dans le « Journal organisation ». Pas
+d'entrée dans le menu contextuel de la liste de notes, qui a déjà « Supprimer » de Joplin. Code :
+`archive/trash.ts`.
+
 ### Structure enforcement
 
 Commande "Structure enforcement" (sous-menu Outils > Organisation, ou

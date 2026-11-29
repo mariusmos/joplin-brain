@@ -10,6 +10,9 @@ La version se change uniquement dans `package.json` : le build la recopie dans `
 
 ## 3.4.0 — 29/11/2026
 
+### Ajouts
+- Bouton « Supprimer » dans la barre de la note, à côté d'« Archiver » (aussi dans Outils > Organisation et le panneau mobile) : envoie la note à la Corbeille sans confirmation, et le note dans le journal.
+
 ### Changements
 - Notebook par défaut des notes sans notebook (et de Carnet recovery) : « ! Inbox » au lieu de « ! Desk ». Pour garder « ! Desk », le saisir dans Options > Plugins > Organisation Tools > Maintenance générale > « Notebook des notes sans notebook ».
 - Publication : README en anglais pour les utilisateurs (l'ancien devient DEVELOPMENT.md), licence GPL-3.0, dépôt public https://github.com/mariusmos/joplin-brain.

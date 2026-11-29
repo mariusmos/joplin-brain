@@ -13,7 +13,8 @@ below. Requires Joplin 3.7 or later.
 ## Where to find it
 
 - **Tools > Organisation** (desktop) or the **Organisation** panel (mobile) lists all commands.
-- **Archiver** (Archive) button in the note toolbar, and in the note list context menu.
+- **Archiver** (Archive) and **Supprimer** (Delete) buttons in the note toolbar; Archive is also in
+  the note list context menu.
 - Settings: **Options > Plugins > Organisation Tools**, one section per feature.
 
 Reports are written as notes in a notebook named `Organisation - <sync account>` (or
@@ -59,6 +60,12 @@ There is no dry run. Run it manually, and only once you have a backup.
 Moves the selected notes to `Archives/archive_<year>`. The path is configurable, with the
 variables `{YYYY}`, `{YY}`, `{MM}` and `{DD}`, and missing notebooks are created. The date used can
 be the archive date (default), the creation date or the last update. Each move is logged.
+
+### Supprimer (Delete)
+
+**Supprimer** button in the note toolbar, next to **Archiver**: moves the selected notes to Joplin's
+trash in one click, without a confirmation dialog. They can be restored from the trash. Each
+deletion is logged.
 
 ### Maintenance générale (General maintenance)
 
@@ -110,6 +117,7 @@ is logged in the note **Journal organisation**, with the date and the device.
 | Resource check | adds and removes its own tags; local search replaces missing attachment files | manual; local search off |
 | Deduplication | moves duplicate notes to the trash, copies tags | manual only |
 | Archive | moves notes, creates notebooks | on click |
+| Delete | moves notes to the trash, no confirmation | on click |
 | Structure enforcement | moves root notebooks | off |
 | Delete empty notebooks | moves empty notebooks to the trash | off |
 | Notes without a notebook | moves those notes | off |

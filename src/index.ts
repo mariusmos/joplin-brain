@@ -1,6 +1,7 @@
 import joplin from 'api';
 import { MenuItemLocation, ToastType, ToolbarButtonLocation } from 'api/types';
 import { archiveNotes, archiveSummary } from './archive/archive';
+import { trashNotes, trashSummary } from './archive/trash';
 import { registerSettings as registerArchiveSettings } from './archive/settings';
 import {
 	AUTO_RUN_MODE_DISABLED,
@@ -266,6 +267,7 @@ const CARNET_RECOVERY_COMMAND = 'carnetRecovery.run';
 const STRUCTURE_COMMAND = 'structureEnforcement.run';
 const EMPTY_FOLDERS_COMMAND = 'emptyFolders.run';
 const ARCHIVE_COMMAND = 'archive.notes';
+const TRASH_COMMAND = 'archive.trashNotes';
 
 /** Commande Archiver : les notes passées par le menu contextuel de la liste de notes, sinon les
  * notes sélectionnées (bouton de la barre de la note, menu Outils, panneau mobile). */
@@ -283,6 +285,26 @@ async function runAndReportArchive(noteIds?: string[]): Promise<void> {
 	} catch (error) {
 		await logError('Archivage : erreur', error);
 		await joplin.views.dialogs.showMessageBox(`Archivage : erreur.\n\n${describeError(error)}`);
+	}
+}
+
+/** Commande Supprimer : comme Archiver, mais envoie les notes à la Corbeille, sans confirmation. */
+async function runAndReportTrash(noteIds?: string[]): Promise<void> {
+	try {
+		const ids = Array.isArray(noteIds) && noteIds.length ? noteIds : await joplin.workspace.selectedNoteIds();
+		if (!ids.length) {
+			await joplin.views.dialogs.showToast({ message: 'Suppression : aucune note sélectionnée.', type: ToastType.Info });
+			return;
+		}
+		const result = await trashNotes(ids);
+		const message = `Suppression : ${trashSummary(result)}`;
+		await logInfo(message);
+		await joplin.views.dialogs.showToast({ message, type: result.errors ? ToastType.Error : ToastType.Success, duration: 6000 });
+	} catch (error) {
+		await logError('Suppression : erreur', error);
+		await joplin.views.dialogs.showMessageBox(`Suppression : erreur.
+
+${describeError(error)}`);
 	}
 }
 
@@ -577,15 +599,24 @@ joplin.plugins.register({
 					await runAndReportArchive(noteIds);
 				},
 			});
+			await joplin.commands.register({
+				name: TRASH_COMMAND,
+				label: 'Supprimer',
+				iconName: 'fas fa-trash-alt',
+				execute: async (noteIds?: string[]) => {
+					await runAndReportTrash(noteIds);
+				},
+			});
 			// Bouton dans la barre de la note (à gauche de la date), et entrée du menu contextuel de la
 			// liste de notes (plusieurs notes à la fois). Un échec n'empêche pas le reste du démarrage.
 			try {
 				await joplin.views.toolbarButtons.create('archive.noteToolbarButton', ARCHIVE_COMMAND, ToolbarButtonLocation.NoteToolbar);
+				await joplin.views.toolbarButtons.create('archive.trashToolbarButton', TRASH_COMMAND, ToolbarButtonLocation.NoteToolbar);
 				if (await isDesktop()) {
 					await joplin.views.menuItems.create('archive.noteListMenuItem', ARCHIVE_COMMAND, MenuItemLocation.NoteListContextMenu);
 				}
 			} catch (error) {
-				await logError('Archivage : bouton ou menu non créé', error);
+				await logError('Archivage / Suppression : bouton ou menu non créé', error);
 			}
 
 			// Sous-menu Outils > Organisation, une entrée par module (décision actée dans le plan,
@@ -605,6 +636,7 @@ joplin.plugins.register({
 						{ commandName: EMPTY_FOLDERS_COMMAND, label: 'Supprimer les carnets vides' },
 						{ commandName: CARNET_RECOVERY_COMMAND, label: 'Carnet recovery' },
 						{ commandName: ARCHIVE_COMMAND, label: 'Archiver la note' },
+						{ commandName: TRASH_COMMAND, label: 'Supprimer la note' },
 					],
 					MenuItemLocation.Tools,
 				);
@@ -617,6 +649,7 @@ joplin.plugins.register({
 					{ name: EMPTY_FOLDERS_COMMAND, label: 'Supprimer les carnets vides' },
 					{ name: CARNET_RECOVERY_COMMAND, label: 'Carnet recovery' },
 					{ name: ARCHIVE_COMMAND, label: 'Archiver la note' },
+					{ name: TRASH_COMMAND, label: 'Supprimer la note' },
 				]);
 			}
 
