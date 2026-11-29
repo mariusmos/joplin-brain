@@ -1,0 +1,23 @@
+.organisation-tools {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 16px;
+	color: var(--joplin-color);
+	font-family: var(--joplin-font-family);
+}
+
+.organisation-tools h1 {
+	margin: 0;
+	font-size: 18px;
+}
+
+.organisation-tools button {
+	min-height: 48px;
+	padding: 8px 16px;
+	border: 1px solid var(--joplin-divider-color);
+	border-radius: 6px;
+	background: var(--joplin-background-color3);
+	color: var(--joplin-color);
+	font-size: 16px;
+}
