@@ -17,9 +17,11 @@ const SECTION_NAME = 'deduplication';
 export const KEY_BATCH_SIZE = 'batchSize';
 export const KEY_SHOW_BATCH_TOASTS = 'showBatchToasts';
 export const KEY_NEAR_DUPLICATE_THRESHOLD_PERCENT = 'nearDuplicateThresholdPercent';
+export const KEY_TAG_EXAMINED = 'tagExaminedNotes';
 
 export const DEFAULT_BATCH_SIZE = NOTIFICATION_INTERVAL;
 export const DEFAULT_SHOW_BATCH_TOASTS = true;
+export const DEFAULT_TAG_EXAMINED = false;
 // Vérifié empiriquement (voir groupNearDuplicates.ts) : des reclippages quasi identiques d'un même
 // article, différant d'une seule lettre diacritique, atteignent ~99,9 % ; des notes sans rapport
 // entre elles, sur un échantillon réel de ~6000 notes, restent sous 2 %. 99 % laisse une marge de
@@ -41,6 +43,8 @@ export interface DeduplicationSettings {
 	 * automatiquement, seulement étiquetées pour révision manuelle (voir orchestrator.ts,
 	 * TAG_NEAR_DUPLICATE). Toujours >= 0.5 (voir getSettings). */
 	nearDuplicateThreshold: number;
+	/** Pose "/auto/dedup ok" sur chaque note examinée (désactivé par défaut). */
+	tagExamined: boolean;
 }
 
 /** Enregistre la section de réglages et ses clés. À appeler à chaque démarrage du plugin
@@ -89,6 +93,16 @@ export async function registerSettings(): Promise<void> {
 				+ 'Corbeille automatiquement. Capte les reclippages web quasi identiques qu\'une seule lettre '
 				+ 'différente empêche l\'empreinte exacte de détecter.',
 		},
+		[KEY_TAG_EXAMINED]: {
+			value: DEFAULT_TAG_EXAMINED,
+			type: SettingItemType.Bool,
+			section: SECTION_NAME,
+			public: true,
+			label: 'Étiqueter les notes examinées ("/auto/dedup ok")',
+			description:
+				'Pose l\'étiquette "/auto/dedup ok" sur chaque note examinée. Décoché : aucune étiquette n\'est '
+				+ 'ajoutée (celles déjà posées restent), le déroulement est suivi dans organisation-tools.log.',
+		},
 	});
 }
 
@@ -98,6 +112,7 @@ export async function getSettings(): Promise<DeduplicationSettings> {
 		KEY_BATCH_SIZE,
 		KEY_SHOW_BATCH_TOASTS,
 		KEY_NEAR_DUPLICATE_THRESHOLD_PERCENT,
+		KEY_TAG_EXAMINED,
 	]);
 	const thresholdPercent = Math.max(
 		MIN_NEAR_DUPLICATE_THRESHOLD_PERCENT,
@@ -107,5 +122,6 @@ export async function getSettings(): Promise<DeduplicationSettings> {
 		batchSize: clampNotificationInterval(values[KEY_BATCH_SIZE]),
 		showBatchToasts: values[KEY_SHOW_BATCH_TOASTS] as boolean,
 		nearDuplicateThreshold: thresholdPercent / 100,
+		tagExamined: Boolean(values[KEY_TAG_EXAMINED]),
 	};
 }

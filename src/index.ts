@@ -10,10 +10,8 @@ import {
 	CheckResourcesSettings,
 	getSettings as getCheckResourcesSettings,
 	FIXED_TAG_MISSING,
-	FIXED_TAG_OK,
 	KEY_PROGRESS_TOAST_COUNT,
 	KEY_TAG_MISSING,
-	KEY_TAG_OK,
 	registerSettings as registerCheckResourcesSettings,
 } from './checkResources/settings';
 import { CheckResourcesCounters, runCheckResources } from './checkResources/orchestrator';
@@ -123,9 +121,8 @@ function checkResourcesSummaryLines(counters: CheckResourcesCounters, settings: 
 		`Notes avec resource(s) manquante(s) : ${counters.missing}`,
 		`Resources distinctes vérifiées : ${counters.resourcesChecked}`,
 		`Liens internes vers notes ignorés : ${counters.noteLinksIgnored}`,
-		`Recontrôles forcés ("${settings.tagTrigger}") : ${counters.forcedRecheck}`,
-		`Notes étiquetées sur un autre appareil, contrôlées ici : ${counters.classifiedElsewhere}`,
-		`Notes déjà classifiées, non recontrôlées : ${counters.alreadyClassifiedSkipped}`,
+		`Recontrôles forcés ("${settings.tagTrigger}" ou "Recontrôler toutes les notes") : ${counters.forcedRecheck}`,
+		`Notes déjà contrôlées sur cet appareil, non recontrôlées : ${counters.alreadyCheckedSkipped}`,
 		`Notes en erreur (ignorées, voir organisation-tools.log) : ${counters.errors}`,
 		...(counters.repairedLocally === undefined ? [] : [`Ressources réparées par la recherche locale : ${counters.repairedLocally}`]),
 	];
@@ -226,9 +223,11 @@ function dedupSummaryLines(result: DedupCycleResult): string[] {
 			+ `automatiquement) : ${result.nearDuplicates.groupsFound}`,
 		`Notes nouvellement étiquetées : ${result.nearDuplicates.notesTagged}`,
 		`Erreurs pendant la détection (ignorées, voir organisation-tools.log) : ${result.nearDuplicates.errors}`,
-		'',
-		`Notes nouvellement étiquetées "${TAG_DEDUP_OK}" : ${result.examinedTag.notesTagged}`,
-		`Erreurs d'étiquetage (ignorées, voir organisation-tools.log) : ${result.examinedTag.errors}`,
+		...(result.examinedTagEnabled ? [
+			'',
+			`Notes nouvellement étiquetées "${TAG_DEDUP_OK}" : ${result.examinedTag.notesTagged}`,
+			`Erreurs d'étiquetage (ignorées, voir organisation-tools.log) : ${result.examinedTag.errors}`,
+		] : []),
 	];
 }
 
@@ -538,7 +537,6 @@ joplin.plugins.register({
 				[KEY_BATCH_SIZE]: 'Taille des lots',
 			});
 			await guardFixedSettings({
-				[KEY_TAG_OK]: { label: 'Étiquette "resources OK"', value: FIXED_TAG_OK },
 				[KEY_TAG_MISSING]: { label: 'Étiquette "resource manquante"', value: FIXED_TAG_MISSING },
 			});
 

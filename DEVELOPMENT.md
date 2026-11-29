@@ -126,13 +126,13 @@ src/
 
 ## Module Check Resources
 
-Contrôle réellement toutes les notes sans statut connu (plus celles
-retaguées de l'étiquette de recontrôle forcé), pose/retire les
-étiquettes `tagOk`/`tagMissing`/`tagTrigger` correspondantes, et affiche
-un résumé — **aucun rapport CSV** : les étiquettes posées dans Joplin et
-la notification finale restent la trace principale de l'exécution note
-par note (le fichier de log partagé, voir plus bas, ne consigne que le
-résumé et les erreurs, jamais une ligne par note).
+Contrôle les notes jamais contrôlées sur cet appareil (plus celles
+qui portent l'étiquette de recontrôle forcé), pose ou retire
+l'étiquette `tagMissing` (`/auto/rsrcs manquantes`), et affiche un
+résumé. Depuis 3.5.0, aucune étiquette ne marque une note correcte :
+l'ancienne étiquette `/auto/rsrcs ok` est supprimée au premier contrôle,
+et le déroulement est suivi dans le fichier de log partagé (résumé et
+erreurs, jamais une ligne par note).
 
 **Bug trouvé et corrigé pendant la validation** (voir le plan Check
 Resources, section 6, point 2) : `isNotFoundError`
@@ -163,15 +163,14 @@ contrôle porte aussi sur les notes déjà étiquetées, puis le réglage se
 décoche tout seul. À utiliser après une correction du contrôle comme
 celle ci-dessus.
 
-**Notes étiquetées sur un autre appareil** : les étiquettes sont
-synchronisées, les fichiers des resources pas toujours. Une note
-étiquetée « resources OK » sur un ordinateur peut arriver sur un autre
-sans sa resource. Chaque ordinateur garde donc la liste des notes qu'il a
-lui-même contrôlées (`checked-notes.json`, dossier de données du plugin,
-jamais synchronisé) : une note classifiée qui n'y figure pas est
-recontrôlée une fois. Au premier contrôle après la mise à jour, toutes
-les notes classifiées sont donc recontrôlées. Sur mobile, les étiquettes
-font foi, comme avant. Code : `checkResources/checkedNotesStore.ts`.
+**Périmètre : notes contrôlées sur cet appareil** : les étiquettes
+sont synchronisées, les fichiers des resources pas toujours. Chaque
+appareil garde donc la liste des notes qu'il a lui-même contrôlées
+(`checked-notes.json` dans le dossier de données du plugin sur bureau,
+réglage masqué `checkedNotesMobile` sur mobile, jamais synchronisés) :
+seules les notes absentes de cette liste sont contrôlées. Code :
+`checkResources/checkedNotesStore.ts`, périmètre dans
+`checkResources/scope.ts`.
 
 **Recherche locale** (réglages `localSearch` et `localSearchDirs`,
 bureau uniquement, désactivée par défaut) : à la fin d'un contrôle, pour
@@ -185,7 +184,7 @@ Pictures, Desktop et SynologyDrive du profil utilisateur ; node_modules,
   garde son identifiant (`PUT /resources/:id` avec le fichier). Les notes
   la retrouvent sans modification, la prochaine synchronisation renvoie
   le fichier au serveur, et une note dont toutes les resources sont
-  réparées repasse en « resources OK ». Chaque réparation est notée dans
+  réparées perd l'étiquette « resources manquantes ». Chaque réparation est notée dans
   le journal.
 - Fichier de même nom mais d'une autre taille : jamais utilisé, signalé
   dans la colonne « Resource name » de « Ressources introuvables ».
@@ -223,7 +222,7 @@ supprimée.
 
 Composants :
 - Réglages (Options > Plugins > Organisation Tools) :
-  `tagTrigger`/`tagOk`/`tagMissing` (mêmes valeurs par défaut que
+  `tagTrigger`/`tagMissing` (mêmes valeurs par défaut que
   `joplin_check_resources.ini`) ; `progressToastCount` (nombre
   approximatif de notifications de progression sur toute l'exécution, 40
   par défaut) ; `autoRunMode` (désactivé par défaut / au démarrage de

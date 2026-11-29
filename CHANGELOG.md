@@ -8,10 +8,17 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` :
 
 La version se change uniquement dans `package.json` : le build la recopie dans `src/manifest.json`. Chaque commande ci-dessus incrémente la version puis reconstruit le `.jpl`.
 
-## 3.4.0 — 29/11/2026
+## 3.5.0 — 29/11/2026
+
+### Changements
+- Contrôle des ressources : l'étiquette « resources OK » (`/auto/rsrcs ok`) n'est plus posée. Seules les notes dont une resource manque sont étiquetées (`/auto/rsrcs manquantes`) ; le déroulement est suivi dans `organisation-tools.log`. L'ancienne étiquette est supprimée au premier contrôle, et son réglage disparaît.
+- Contrôle des ressources : le périmètre ne dépend plus des étiquettes, mais de la liste des notes déjà contrôlées sur l'appareil (fichier local sur ordinateur, réglage masqué sur mobile). Sur mobile, ou sur un appareil qui n'a jamais lancé la 3.3.1 ou plus, le premier contrôle porte donc sur toutes les notes.
+- Déduplication : l'étiquette `/auto/dedup ok` n'est posée que si la nouvelle case « Étiqueter les notes examinées » est cochée (décochée par défaut). Les étiquettes déjà posées restent.
 
 ### Ajouts
-- Bouton « Supprimer » dans la barre de la note, à côté d'« Archiver » (aussi dans Outils > Organisation et le panneau mobile) : envoie la note à la Corbeille sans confirmation, et le note dans le journal.
+- Bouton « Supprimer » dans la barre de la note, à côté d'« Archiver » (aussi dans Outils > Organisation et le panneau mobile) : envoie la note à la Corbeille sans confirmation, et le note dans le journal. Prévu pour la 3.4.0, mais publié après elle.
+
+## 3.4.0 — 29/11/2026
 
 ### Changements
 - Notebook par défaut des notes sans notebook (et de Carnet recovery) : « ! Inbox » au lieu de « ! Desk ». Pour garder « ! Desk », le saisir dans Options > Plugins > Organisation Tools > Maintenance générale > « Notebook des notes sans notebook ».

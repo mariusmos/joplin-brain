@@ -14,53 +14,30 @@ export interface NoteRef {
 export interface ScopeResult<T extends NoteRef> {
 	/** Notes à contrôler lors de cette exécution. */
 	candidates: T[];
-	/** Parmi elles, celles déjà classifiées (ok ou missing) mais recontrôlées de force. */
+	/** Parmi elles, celles déjà contrôlées sur cet appareil mais recontrôlées de force. */
 	forcedRecheck: number;
-	/** Notes vivantes déjà classifiées, laissées hors périmètre (ni dans candidates). */
-	alreadyClassifiedSkipped: number;
-	/** Parmi les candidates, notes étiquetées sur un autre appareil et jamais contrôlées sur
-	 * celui-ci (voir `checkedHereIds`), hors recontrôle forcé. */
-	classifiedElsewhere: number;
+	/** Notes vivantes déjà contrôlées sur cet appareil, laissées hors périmètre. */
+	alreadyCheckedSkipped: number;
 }
 
 /**
- * Détermine le périmètre d'une exécution (section 2 de
- * joplin_check_resources_specification.md) : toute note vivante sans statut connu (ni dans
- * okTaggedIds ni dans missingTaggedIds), plus toute note explicitement retaguée triggerTaggedIds
- * même si déjà classifiée (recontrôle forcé). Fonction pure (aucun appel à Joplin), testable
- * unitairement sans dépendre de `api` — voir scope.test.ts. Portage de la logique de sélection de
- * `run_check_resources` (joplin_check_resources.py).
+ * Détermine le périmètre d'une exécution : toute note vivante jamais contrôlée sur cet appareil
+ * (absente de `checkedHereIds`, voir checkedNotesStore.ts), plus toute note portant l'étiquette de
+ * recontrôle forcé (`triggerTaggedIds`), ou toutes les notes si `recheckAll`. Les étiquettes de
+ * résultat ne servent pas au périmètre : elles sont synchronisées, alors que les fichiers des
+ * resources ne le sont pas toujours. Fonction pure, testée dans scope.test.ts.
  */
 export function computeScope<T extends NoteRef>(
 	allNotes: T[],
-	okTaggedIds: Set<string>,
-	missingTaggedIds: Set<string>,
+	checkedHereIds: Set<string>,
 	triggerTaggedIds: Set<string>,
-	/** Réglage "Recontrôler toutes les notes" : les notes déjà classifiées sont recontrôlées
-	 * comme si elles portaient triggerTaggedIds. */
+	/** Réglage "Recontrôler toutes les notes". */
 	recheckAll = false,
-	/** Notes déjà contrôlées sur cet appareil (voir checkedNotesStore.ts). Les étiquettes sont
-	 * synchronisées, pas les fichiers : une note étiquetée "ok" ailleurs peut manquer de ses
-	 * resources ici. Une note classifiée absente de cet ensemble est donc recontrôlée une fois.
-	 * undefined (mobile) : les étiquettes font foi. */
-	checkedHereIds?: Set<string>,
 ): ScopeResult<T> {
-	const alreadyClassifiedIds = new Set([...okTaggedIds, ...missingTaggedIds]);
-	const forced = (id: string) => recheckAll || triggerTaggedIds.has(id);
-	const elsewhere = (id: string) => Boolean(checkedHereIds) && !checkedHereIds.has(id);
 	const candidates = allNotes.filter(
-		(note) => !alreadyClassifiedIds.has(note.id) || forced(note.id) || elsewhere(note.id),
+		(note) => recheckAll || !checkedHereIds.has(note.id) || triggerTaggedIds.has(note.id),
 	);
-	const classifiedCandidates = candidates.filter((note) => alreadyClassifiedIds.has(note.id));
-	const forcedRecheck = classifiedCandidates.filter((note) => forced(note.id)).length;
-	const classifiedElsewhere = classifiedCandidates.length - forcedRecheck;
-
-	// Notes vivantes déjà classifiées mais non recontrôlées (hors périmètre) : le décompte se
-	// restreint aux notes encore vivantes (une note supprimée depuis reste techniquement dans
-	// alreadyClassifiedIds si son id y figurait, mais n'a plus lieu d'être comptée ici).
-	const liveIds = new Set(allNotes.map((note) => note.id));
-	const alreadyClassifiedSkipped =
-		[...alreadyClassifiedIds].filter((id) => liveIds.has(id)).length - classifiedCandidates.length;
-
-	return { candidates, forcedRecheck, alreadyClassifiedSkipped, classifiedElsewhere };
+	const forcedRecheck = candidates.filter((note) => checkedHereIds.has(note.id)).length;
+	const alreadyCheckedSkipped = allNotes.filter((note) => checkedHereIds.has(note.id)).length - forcedRecheck;
+	return { candidates, forcedRecheck, alreadyCheckedSkipped };
 }

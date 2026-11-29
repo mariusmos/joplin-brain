@@ -10,7 +10,8 @@
 
 import joplin from 'api';
 import { ToastType } from 'api/types';
-import { CHECK_MODE_METADATA, CheckResourcesSettings, KEY_RECHECK_ALL } from './settings';
+import { CHECK_MODE_METADATA, CheckResourcesSettings, KEY_RECHECK_ALL, LEGACY_TAG_OK } from './settings';
+import { appendJournal } from '../maintenance/journal';
 import {
 	classifyReferences,
 	metadataOnlyChecker,
@@ -64,12 +65,10 @@ export interface CheckResourcesCounters {
 	resourcesChecked: number;
 	/** Ids distincts reconnus comme liens vers d'autres notes, écartés du contrôle. */
 	noteLinksIgnored: number;
-	/** Notes déjà classifiées (ok ou missing) mais recontrôlées de force via tagTrigger. */
+	/** Notes déjà contrôlées sur cet appareil mais recontrôlées de force (tagTrigger ou recheckAll). */
 	forcedRecheck: number;
-	/** Notes déjà classifiées, non recontrôlées (hors périmètre de cette exécution). */
-	alreadyClassifiedSkipped: number;
-	/** Notes étiquetées sur un autre appareil, contrôlées pour la première fois sur celui-ci. */
-	classifiedElsewhere: number;
+	/** Notes déjà contrôlées sur cet appareil, non recontrôlées (hors périmètre de cette exécution). */
+	alreadyCheckedSkipped: number;
 	/** Notes candidates dont le traitement a échoué de façon imprévue (ex. note supprimée entre le
 	 * listage et son traitement) — ni ok ni missing, ignorées plutôt que d'interrompre le contrôle
 	 * des autres notes du périmètre. Le détail (laquelle, pourquoi) est journalisé via `logError`
@@ -82,7 +81,7 @@ export interface CheckResourcesCounters {
 
 /**
  * Contrôle les resources de toutes les notes du périmètre (voir `computeScope`), étiquette le
- * résultat (`tagOk`/`tagMissing`), retire `tagTrigger` des notes qui le portaient. Portage direct
+ * les notes dont une resource manque (`tagMissing`, retiré quand elles redeviennent complètes), retire `tagTrigger` des notes qui le portaient. Portage direct
  * de `run_check_resources` (joplin_check_resources.py). Si des ressources manquent, génère
  * automatiquement un notebook de rapport contenant le détail avec le nom exact du profil Joplin.
  */
@@ -91,13 +90,17 @@ export async function runCheckResources(
 ): Promise<CheckResourcesCounters> {
 	const tagsCache = await fetchTagsCache();
 
-	// Notes déjà étiquetées ok/missing lors d'une exécution précédente : évite un appel de lecture
-	// des étiquettes par note pour savoir si l'étiquette opposée doit être retirée, et sert
-	// directement à exclure ces notes du périmètre par défaut. Les trois lectures sont
-	// indépendantes (aucune ne dépend du résultat d'une autre) : lancées en parallèle plutôt qu'en
-	// séquence.
-	const [okTaggedIds, missingTaggedIds, triggerTaggedIds] = await Promise.all([
-		getNotesWithTag(settings.tagOk, tagsCache),
+	// Ancienne étiquette "OK" (avant 3.5.0) : supprimée une fois pour toutes, ce qui la retire de
+	// toutes les notes. Le périmètre vient de la liste des notes contrôlées sur cet appareil.
+	const legacyOkTagId = tagsCache.get(LEGACY_TAG_OK.toLowerCase());
+	if (legacyOkTagId) {
+		await joplin.data.delete(['tags', legacyOkTagId]);
+		tagsCache.delete(LEGACY_TAG_OK.toLowerCase());
+		await logInfo(`Contrôle des ressources : ancienne étiquette "${LEGACY_TAG_OK}" supprimée.`);
+		await appendJournal('Contrôle des ressources', `Étiquette "${LEGACY_TAG_OK}" supprimée (n'est plus utilisée)`);
+	}
+
+	const [missingTaggedIds, triggerTaggedIds] = await Promise.all([
 		getNotesWithTag(settings.tagMissing, tagsCache),
 		getNotesWithTag(settings.tagTrigger, tagsCache),
 	]);
@@ -107,36 +110,30 @@ export async function runCheckResources(
 
 	const allNotes = await fetchNoteSummaries();
 	const checkedHere = await loadCheckedHere();
-	const { candidates, forcedRecheck, alreadyClassifiedSkipped, classifiedElsewhere } = computeScope(
+	const { candidates, forcedRecheck, alreadyCheckedSkipped } = computeScope(
 		allNotes,
-		okTaggedIds,
-		missingTaggedIds,
+		checkedHere,
 		triggerTaggedIds,
 		settings.recheckAll,
-		checkedHere,
 	);
 
 	await logInfo(
 		`Contrôle des ressources : ${candidates.length} note(s) à contrôler `
-		+ `(dont ${candidates.length - forcedRecheck - classifiedElsewhere} sans statut connu, `
-		+ `${classifiedElsewhere} étiquetée(s) sur un autre appareil, ${forcedRecheck} recontrôlée(s) `
+		+ `(dont ${candidates.length - forcedRecheck} jamais contrôlée(s) sur cet appareil, ${forcedRecheck} recontrôlée(s) `
 		+ `de force via "${settings.tagTrigger}"${settings.recheckAll ? ' ou "Recontrôler toutes les notes"' : ''}) ; `
-		+ `${alreadyClassifiedSkipped} note(s) déjà `
-		+ 'classifiée(s) non recontrôlée(s). '
+		+ `${alreadyCheckedSkipped} note(s) déjà contrôlée(s) non recontrôlée(s). `
 		+ `Type de contrôle : ${settings.checkMode === CHECK_MODE_METADATA ? 'métadonnées' : 'complet'}.`,
 	);
 
 	const checker = settings.checkMode === CHECK_MODE_METADATA ? metadataOnlyChecker(referenceChecker) : referenceChecker;
 
-	// Résolution unique de tagOk/tagMissing avant la boucle, plutôt que "get or create" paresseux
+	// Résolution unique de tagMissing avant la boucle, plutôt que "get or create" paresseux
 	// à la première note qui en a besoin (comme le fait le script Python, sans risque puisqu'il
 	// est strictement séquentiel) : avec plusieurs notes traitées en parallèle
 	// (NOTE_PROCESSING_CONCURRENCY), deux notes découvrant simultanément qu'un tag n'existe pas
 	// encore pourraient sinon en créer deux exemplaires en double. Aucune écriture si le périmètre
 	// est vide (rien à taguer).
-	const [okTagId, missingTagId] = candidates.length > 0
-		? await Promise.all([getOrCreateTag(settings.tagOk, tagsCache), getOrCreateTag(settings.tagMissing, tagsCache)])
-		: [undefined, undefined];
+	const missingTagId = candidates.length > 0 ? await getOrCreateTag(settings.tagMissing, tagsCache) : undefined;
 
 	const statusCache: ReferenceStatusCache = new Map();
 	const missingRecords: MissingResourceRecord[] = [];
@@ -149,8 +146,7 @@ export async function runCheckResources(
 		resourcesChecked: 0,
 		noteLinksIgnored: 0,
 		forcedRecheck,
-		alreadyClassifiedSkipped,
-		classifiedElsewhere,
+		alreadyCheckedSkipped,
 		errors: 0,
 	};
 
@@ -201,7 +197,6 @@ export async function runCheckResources(
 				counters.missing += 1;
 				console.info(`  -> ${missing.length} resource(s) manquante(s)`);
 				if (!missingTaggedIds.has(note.id) && missingTagId) await addTagToNote(missingTagId, note.id);
-				if (okTaggedIds.has(note.id) && okTagId) await removeTagFromNote(okTagId, note.id);
 				missingRecords.push({
 					noteId: note.id,
 					noteTitle: note.title,
@@ -211,7 +206,6 @@ export async function runCheckResources(
 			} else {
 				counters.ok += 1;
 				console.info('  -> OK');
-				if (!okTaggedIds.has(note.id) && okTagId) await addTagToNote(okTagId, note.id);
 				if (missingTaggedIds.has(note.id) && missingTagId) await removeTagFromNote(missingTagId, note.id);
 			}
 
@@ -272,9 +266,8 @@ export async function runCheckResources(
 			missingRecords.splice(missingRecords.indexOf(record), 1);
 			counters.missing -= 1;
 			counters.ok += 1;
-			if (okTagId) await addTagToNote(okTagId, record.noteId);
 			if (missingTagId) await removeTagFromNote(missingTagId, record.noteId);
-			await logInfo(`Recherche locale : "${record.noteTitle}" (${record.noteId}) repasse en "${settings.tagOk}".`);
+			await logInfo(`Recherche locale : "${record.noteTitle}" (${record.noteId}) a retrouvé toutes ses resources.`);
 		}
 	}
 

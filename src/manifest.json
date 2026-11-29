@@ -6,7 +6,7 @@
 		"desktop",
 		"mobile"
 	],
-	"version": "3.4.0",
+	"version": "3.5.0",
 	"name": "Organisation Tools",
 	"description": "Keep a large note collection healthy: missing attachment check and repair, duplicate merge, one-click archiving, notebook structure and profile maintenance. Interface in French.",
 	"author": "Marius",

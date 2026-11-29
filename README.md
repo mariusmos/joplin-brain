@@ -24,17 +24,16 @@ Reports are written as notes in a notebook named `Organisation - <sync account>`
 
 ### Contrôle des ressources (Resource check)
 
-Checks every note's attachments and tags the note:
-
-- `/auto/rsrcs ok`: all attachments are present;
-- `/auto/rsrcs manquantes`: at least one attachment is missing.
+Checks every note's attachments. A note with at least one missing attachment gets the tag
+`/auto/rsrcs manquantes`, removed once the attachment is back. Notes that are fine get no tag: each
+run is logged in the plugin's log file (`organisation-tools.log`, in the profile folder).
 
 On desktop, a file is also counted as missing when its size does not match, or when it is the
 error message (`{"error":"Not found…"}`) that the sync server sometimes saves instead of the file.
 
 Missing attachments are listed in the note **Ressources introuvables**, with a link to each note.
-Only new notes are checked on each run. Notes tagged on another device are checked once on each
-computer, since attachments do not always sync with the tags.
+Each device remembers which notes it has already checked, and only checks the others on the next
+run. A note is checked on every device, since attachments do not always sync with the notes.
 
 - **Recheck one note**: add the tag `/auto/force control ressources`. The next check rechecks the
   note, writes the result in the note **Forced check**, and removes the tag.
@@ -49,7 +48,9 @@ computer, since attachments do not always sync with the tags.
 Finds notes with identical content. For each group it keeps one note (complete attachments first,
 then the most recently updated), copies the tags of the others onto it, and **moves the others to
 the trash**. Notes that are nearly identical (99 % similar by default) are only tagged
-`dedup-quasi-doublon` for you to review; they are never merged.
+`dedup-quasi-doublon` for you to review; they are never merged. Optionally, every examined note
+gets the tag `/auto/dedup ok` (setting *Étiqueter les notes examinées*, off by default); otherwise the
+run is only logged.
 
 There is no dry run. Run it manually, and only once you have a backup.
 

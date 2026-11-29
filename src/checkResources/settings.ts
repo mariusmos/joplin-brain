@@ -15,7 +15,8 @@ import * as path from 'path';
 const SECTION_NAME = 'checkResources';
 
 export const KEY_TAG_TRIGGER = 'tagTrigger';
-export const KEY_TAG_OK = 'tagOk';
+/** Liste des notes contrôlées sur cet appareil, sur mobile (réglage masqué, voir checkedNotesStore.ts). */
+export const KEY_CHECKED_NOTES = 'checkedNotesMobile';
 export const KEY_TAG_MISSING = 'tagMissing';
 export const KEY_PROGRESS_TOAST_COUNT = 'progressToastCount';
 export const KEY_CHECK_MODE = 'checkMode';
@@ -31,7 +32,8 @@ export const KEY_AUTO_RUN_INTERVAL_HOURS = 'autoRunIntervalHours';
 
 export const DEFAULT_TAG_TRIGGER = '/auto/force control ressources';
 // Valeurs imposées, non modifiables (voir fixedSettings.ts).
-export const FIXED_TAG_OK = '/auto/rsrcs ok';
+/** Ancienne étiquette "OK", plus posée depuis 3.5.0 : supprimée au premier contrôle (voir orchestrator.ts). */
+export const LEGACY_TAG_OK = '/auto/rsrcs ok';
 export const FIXED_TAG_MISSING = '/auto/rsrcs manquantes';
 export const DEFAULT_PROGRESS_TOAST_COUNT = NOTIFICATION_INTERVAL;
 
@@ -57,7 +59,6 @@ export const DEFAULT_AUTO_RUN_INTERVAL_HOURS = 24;
 
 export interface CheckResourcesSettings {
 	tagTrigger: string;
-	tagOk: string;
 	tagMissing: string;
 	/** Intervalle, en nombre de notes contrôlées, entre deux toasts de progression (voir
 	 * orchestrator.ts, progressInterval). */
@@ -86,7 +87,7 @@ export async function registerSettings(): Promise<void> {
 		label: 'Contrôle des ressources',
 		iconName: 'fas fa-paperclip',
 		description:
-			"Contrôle des resources (pièces jointes) référencées par les notes — étiquettes utilisées pour marquer le résultat du contrôle.",
+			"Contrôle des resources (pièces jointes) référencées par les notes. Seules les notes dont une resource manque sont étiquetées ; le déroulement est suivi dans organisation-tools.log.",
 	});
 
 	await joplin.settings.registerSettings({
@@ -97,19 +98,16 @@ export async function registerSettings(): Promise<void> {
 			public: true,
 			label: 'Étiquette de recontrôle forcé',
 			description:
-				'Posée manuellement sur une note pour forcer un nouveau contrôle, même si elle est déjà classifiée. Sur '
+				'Posée manuellement sur une note pour forcer un nouveau contrôle, même si elle a déjà été contrôlée. Sur '
 				+ 'ordinateur, la recherche locale est toujours faite pour ses ressources introuvables. Le résultat est '
 				+ 'ajouté dans la note "Forced check" ; l\'étiquette est retirée après la recherche.',
 		},
-		[KEY_TAG_OK]: {
-			value: FIXED_TAG_OK,
+		[KEY_CHECKED_NOTES]: {
+			value: '[]',
 			type: SettingItemType.String,
 			section: SECTION_NAME,
-			public: true,
-			label: 'Étiquette "resources OK"',
-			description:
-				'Posée quand toutes les resources référencées par la note sont présentes et récupérables. '
-				+ 'Valeur fixe, non modifiable.',
+			public: false,
+			label: 'Notes contrôlées sur cet appareil (mobile)',
 		},
 		[KEY_TAG_MISSING]: {
 			value: FIXED_TAG_MISSING,
@@ -232,7 +230,6 @@ export async function getSettings(): Promise<CheckResourcesSettings> {
 	]);
 	return {
 		tagTrigger: values[KEY_TAG_TRIGGER] as string,
-		tagOk: FIXED_TAG_OK,
 		tagMissing: FIXED_TAG_MISSING,
 		progressToastCount: clampNotificationInterval(values[KEY_PROGRESS_TOAST_COUNT]),
 		checkMode: values[KEY_CHECK_MODE] === CHECK_MODE_METADATA ? CHECK_MODE_METADATA : CHECK_MODE_FULL,

@@ -1,15 +1,15 @@
-// Notes dont les resources ont été contrôlées sur cet appareil. Les étiquettes "/auto/rsrcs ok" et
-// "/auto/rsrcs manquantes" sont synchronisées, les fichiers des resources ne le sont pas toujours :
-// une note étiquetée "ok" sur un autre appareil peut arriver ici sans sa resource. Une note
-// classifiée qui n'est pas dans ce fichier est donc recontrôlée une fois (voir scope.ts).
+// Notes dont les resources ont été contrôlées sur cet appareil : c'est ce qui définit le périmètre du
+// contrôle suivant (voir scope.ts). Aucune étiquette ne marque une note "OK" : les étiquettes sont
+// synchronisées, alors qu'une note correcte sur un appareil peut y arriver sans sa resource.
 //
-// Fichier JSON dans `joplin.plugins.dataDir()`, propre à l'appareil et au profil, jamais
-// synchronisé. Sur mobile, pas de fichier : undefined, et les étiquettes font foi comme avant.
+// Bureau : fichier JSON dans `joplin.plugins.dataDir()`. Mobile (pas d'accès aux fichiers) : réglage
+// masqué. Dans les deux cas propre à l'appareil et au profil, jamais synchronisé.
 
 import joplin from 'api';
 import * as path from 'path';
 import { fs, isDesktop } from '../platform';
 import { logError } from '../pluginLogger';
+import { KEY_CHECKED_NOTES } from './settings';
 
 const FILE_NAME = 'checked-notes.json';
 
@@ -17,15 +17,19 @@ async function filePath(): Promise<string> {
 	return path.join(await joplin.plugins.dataDir(), FILE_NAME);
 }
 
-/** Ids des notes contrôlées ici ; ensemble vide au premier lancement ; undefined sur mobile. */
-export async function loadCheckedHere(): Promise<Set<string> | undefined> {
-	if (!(await isDesktop())) return undefined;
+async function readRaw(): Promise<string> {
+	if (await isDesktop()) return fs.readFileSync(await filePath(), 'utf8');
+	return String((await joplin.settings.value(KEY_CHECKED_NOTES)) || '[]');
+}
+
+/** Ids des notes contrôlées ici ; ensemble vide au premier lancement. */
+export async function loadCheckedHere(): Promise<Set<string>> {
 	try {
-		const ids = JSON.parse(fs.readFileSync(await filePath(), 'utf8')) as string[];
+		const ids = JSON.parse(await readRaw()) as string[];
 		return new Set(Array.isArray(ids) ? ids : []);
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-			await logError('Contrôle des ressources : fichier des notes contrôlées illisible, toutes les notes classifiées seront recontrôlées.', error);
+			await logError('Contrôle des ressources : liste des notes contrôlées illisible, toutes les notes seront contrôlées.', error);
 		}
 		return new Set();
 	}
@@ -33,10 +37,11 @@ export async function loadCheckedHere(): Promise<Set<string> | undefined> {
 
 /** Écrit l'ensemble, limité aux notes encore vivantes. */
 export async function saveCheckedHere(ids: Set<string>, liveIds: Set<string>): Promise<void> {
-	if (!(await isDesktop())) return;
+	const raw = JSON.stringify([...ids].filter((id) => liveIds.has(id)));
 	try {
-		fs.writeFileSync(await filePath(), JSON.stringify([...ids].filter((id) => liveIds.has(id))), 'utf8');
+		if (await isDesktop()) fs.writeFileSync(await filePath(), raw, 'utf8');
+		else await joplin.settings.setValue(KEY_CHECKED_NOTES, raw);
 	} catch (error) {
-		await logError('Contrôle des ressources : écriture du fichier des notes contrôlées impossible.', error);
+		await logError('Contrôle des ressources : enregistrement de la liste des notes contrôlées impossible.', error);
 	}
 }

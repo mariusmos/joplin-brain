@@ -109,6 +109,8 @@ export interface DedupCycleResult {
 	execution: DedupExecutionCounters;
 	nearDuplicates: NearDuplicateCounters;
 	examinedTag: ExaminedTagCounters;
+	/** Réglage tagExamined au moment du cycle. */
+	examinedTagEnabled: boolean;
 }
 
 /**
@@ -385,12 +387,14 @@ export async function runDedupCycle(): Promise<DedupCycleResult> {
 	cache = secondCaching.cache;
 	await saveCache(cache);
 
-	const examinedTag = await tagExaminedNotes(cache);
+	// Étiquette "/auto/dedup ok" facultative (réglage tagExamined) : sinon seul le log trace le cycle.
+	const examinedTag = settings.tagExamined ? await tagExaminedNotes(cache) : { notesTagged: 0, errors: 0 };
 
 	return {
 		caching: addCachingCounters(firstCaching.counters, secondCaching.counters),
 		execution,
 		nearDuplicates,
 		examinedTag,
+		examinedTagEnabled: settings.tagExamined,
 	};
 }
