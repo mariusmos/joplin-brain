@@ -8,6 +8,14 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` :
 
 La version se change uniquement dans `package.json` : le build la recopie dans `src/manifest.json`. Chaque commande ci-dessus incrémente la version puis reconstruit le `.jpl`.
 
+## 3.6.0 — 06/12/2026
+
+### Ajouts
+- Replier le carnet : clic droit sur un carnet (toutes ses notes), ou sur les notes sélectionnées (bouton de la barre de la note, menu contextuel de la liste, Outils > Organisation, panneau mobile). Chaque note reçoit l'étiquette `ntbk: <carnet>` et remonte dans le carnet parent.
+- Transfert d'un carnet (bureau) : clic droit sur un carnet, ou bouton « Transférer le carnet » dans la barre de la note. Choix du Joplin actuel ou secondaire, puis du profil cible ; le carnet est exporté en JEX dans la boîte d'arrivée de ce profil, qui l'importe à son ouverture (ou dans les 30 s s'il est ouvert). Le carnet d'origine reçoit le suffixe « _exporté ».
+- Archivage : case « Activer l'archivage » (cochée par défaut) dans la section Archivage. Décochée, le bouton « Archiver » et ses entrées de menu disparaissent après redémarrage de Joplin ; « Supprimer » reste.
+- Archivage : chaque note archivée reçoit l'étiquette `ntbk: <carnet d'origine>` (nom du carnet qu'elle quittait), pour garder trace de sa provenance.
+
 ## 3.5.0 — 29/11/2026
 
 ### Changements

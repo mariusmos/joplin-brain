@@ -2,7 +2,10 @@ import joplin from 'api';
 import { MenuItemLocation, ToastType, ToolbarButtonLocation } from 'api/types';
 import { archiveNotes, archiveSummary } from './archive/archive';
 import { trashNotes, trashSummary } from './archive/trash';
-import { registerSettings as registerArchiveSettings } from './archive/settings';
+import { transferFolder } from './transfer/transfer';
+import { foldNotes, foldSummary } from './fold/fold';
+import { startInboxWatch } from './transfer/inbox';
+import { getSettings as getArchiveSettings, registerSettings as registerArchiveSettings } from './archive/settings';
 import {
 	AUTO_RUN_MODE_DISABLED,
 	AUTO_RUN_MODE_INTERVAL,
@@ -267,11 +270,17 @@ const STRUCTURE_COMMAND = 'structureEnforcement.run';
 const EMPTY_FOLDERS_COMMAND = 'emptyFolders.run';
 const ARCHIVE_COMMAND = 'archive.notes';
 const TRASH_COMMAND = 'archive.trashNotes';
+const TRANSFER_COMMAND = 'transfer.folder';
+const FOLD_COMMAND = 'fold.notes';
 
 /** Commande Archiver : les notes passées par le menu contextuel de la liste de notes, sinon les
  * notes sélectionnées (bouton de la barre de la note, menu Outils, panneau mobile). */
 async function runAndReportArchive(noteIds?: string[]): Promise<void> {
 	try {
+		if (!(await getArchiveSettings()).enabled) {
+			await joplin.views.dialogs.showToast({ message: 'Archivage désactivé dans les réglages (section Archivage).', type: ToastType.Info });
+			return;
+		}
 		const ids = Array.isArray(noteIds) && noteIds.length ? noteIds : await joplin.workspace.selectedNoteIds();
 		if (!ids.length) {
 			await joplin.views.dialogs.showToast({ message: 'Archivage : aucune note sélectionnée.', type: ToastType.Info });
@@ -607,14 +616,75 @@ joplin.plugins.register({
 			});
 			// Bouton dans la barre de la note (à gauche de la date), et entrée du menu contextuel de la
 			// liste de notes (plusieurs notes à la fois). Un échec n'empêche pas le reste du démarrage.
+			// Archivage désactivé (réglage archiveEnabled) : ni bouton ni entrée de menu, lu au démarrage
+			// seulement, car l'API ne permet pas de retirer un bouton déjà créé.
+			const archiveEnabled = (await getArchiveSettings()).enabled;
 			try {
-				await joplin.views.toolbarButtons.create('archive.noteToolbarButton', ARCHIVE_COMMAND, ToolbarButtonLocation.NoteToolbar);
+				if (archiveEnabled) {
+					await joplin.views.toolbarButtons.create('archive.noteToolbarButton', ARCHIVE_COMMAND, ToolbarButtonLocation.NoteToolbar);
+				}
 				await joplin.views.toolbarButtons.create('archive.trashToolbarButton', TRASH_COMMAND, ToolbarButtonLocation.NoteToolbar);
-				if (await isDesktop()) {
+				if (archiveEnabled && (await isDesktop())) {
 					await joplin.views.menuItems.create('archive.noteListMenuItem', ARCHIVE_COMMAND, MenuItemLocation.NoteListContextMenu);
 				}
 			} catch (error) {
 				await logError('Archivage / Suppression : bouton ou menu non créé', error);
+			}
+
+			// Replier le carnet : un id de carnet (menu contextuel des carnets) ou des ids de notes
+			// (menu contextuel de la liste de notes) ; sinon les notes sélectionnées (bouton, menus).
+			await joplin.commands.register({
+				name: FOLD_COMMAND,
+				label: 'Replier le carnet',
+				iconName: 'fas fa-level-up-alt',
+				execute: async (target?: string | string[]) => {
+					try {
+						const result = await foldNotes(target);
+						const message = `Replier : ${foldSummary(result)}`;
+						await logInfo(message);
+						await joplin.views.dialogs.showToast({ message, type: result.errors ? ToastType.Error : ToastType.Success, duration: 8000 });
+					} catch (error) {
+						await logError('Replier : erreur', error);
+						await joplin.views.dialogs.showMessageBox(`Replier : erreur.\n\n${describeError(error)}`);
+					}
+				},
+			});
+			try {
+				await joplin.views.toolbarButtons.create('fold.toolbarButton', FOLD_COMMAND, ToolbarButtonLocation.NoteToolbar);
+				if (await isDesktop()) {
+					await joplin.views.menuItems.create('fold.folderContextMenuItem', FOLD_COMMAND, MenuItemLocation.FolderContextMenu);
+					await joplin.views.menuItems.create('fold.noteListMenuItem', FOLD_COMMAND, MenuItemLocation.NoteListContextMenu);
+				}
+			} catch (error) {
+				await logError('Replier : bouton ou menu non créé', error);
+			}
+
+			// Transfert d'un carnet (bureau uniquement : fichiers et commandes export/import de Joplin) :
+			// menu contextuel des carnets, bouton de la barre de la note, Outils > Organisation. La boîte
+			// d'arrivée importe les carnets envoyés à ce profil.
+			if (await isDesktop()) {
+				await joplin.commands.register({
+					name: TRANSFER_COMMAND,
+					label: 'Transférer le carnet',
+					iconName: 'fas fa-share-square',
+					execute: async (folderId?: string) => {
+						try {
+							await transferFolder(folderId);
+						} catch (error) {
+							await logError('Transfert : erreur', error);
+							await joplin.views.dialogs.showMessageBox(`Transfert : erreur.
+
+${describeError(error)}`);
+						}
+					},
+				});
+				try {
+					await joplin.views.menuItems.create('transfer.folderContextMenuItem', TRANSFER_COMMAND, MenuItemLocation.FolderContextMenu);
+					await joplin.views.toolbarButtons.create('transfer.toolbarButton', TRANSFER_COMMAND, ToolbarButtonLocation.NoteToolbar);
+				} catch (error) {
+					await logError('Transfert : bouton ou menu non créé', error);
+				}
+				startInboxWatch();
 			}
 
 			// Sous-menu Outils > Organisation, une entrée par module (décision actée dans le plan,
@@ -633,8 +703,10 @@ joplin.plugins.register({
 						{ commandName: STRUCTURE_COMMAND, label: 'Structure enforcement' },
 						{ commandName: EMPTY_FOLDERS_COMMAND, label: 'Supprimer les carnets vides' },
 						{ commandName: CARNET_RECOVERY_COMMAND, label: 'Carnet recovery' },
-						{ commandName: ARCHIVE_COMMAND, label: 'Archiver la note' },
+						...(archiveEnabled ? [{ commandName: ARCHIVE_COMMAND, label: 'Archiver la note' }] : []),
 						{ commandName: TRASH_COMMAND, label: 'Supprimer la note' },
+						{ commandName: TRANSFER_COMMAND, label: 'Transférer le carnet' },
+						{ commandName: FOLD_COMMAND, label: 'Replier le carnet (notes sélectionnées)' },
 					],
 					MenuItemLocation.Tools,
 				);
@@ -646,8 +718,9 @@ joplin.plugins.register({
 					{ name: STRUCTURE_COMMAND, label: 'Structure enforcement' },
 					{ name: EMPTY_FOLDERS_COMMAND, label: 'Supprimer les carnets vides' },
 					{ name: CARNET_RECOVERY_COMMAND, label: 'Carnet recovery' },
-					{ name: ARCHIVE_COMMAND, label: 'Archiver la note' },
+					...(archiveEnabled ? [{ name: ARCHIVE_COMMAND, label: 'Archiver la note' }] : []),
 					{ name: TRASH_COMMAND, label: 'Supprimer la note' },
+					{ name: FOLD_COMMAND, label: 'Replier le carnet (note)' },
 				]);
 			}
 

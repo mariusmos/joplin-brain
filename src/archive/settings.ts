@@ -6,12 +6,15 @@ import { DEFAULT_ARCHIVE_FORMAT } from './archivePlan';
 
 const SECTION_NAME = 'archive';
 
+export const KEY_ARCHIVE_ENABLED = 'archiveEnabled';
 export const KEY_ARCHIVE_FORMAT = 'archiveFolderFormat';
 export const KEY_ARCHIVE_DATE = 'archiveDateSource';
 
 export type ArchiveDateSource = 'archive' | 'created' | 'updated';
 
 export interface ArchiveSettings {
+	/** Fonction Archiver activée (bouton, menus). */
+	enabled: boolean;
 	/** Format du chemin du carnet d'archive, jamais vide. */
 	format: string;
 	/** Date qui donne l'année (et le mois, le jour) du chemin. */
@@ -27,6 +30,16 @@ export async function registerSettings(): Promise<void> {
 			+ 'déplace la note, ou les notes sélectionnées, dans le carnet d\'archive ci-dessous, créé au besoin.',
 	});
 	await joplin.settings.registerSettings({
+		[KEY_ARCHIVE_ENABLED]: {
+			value: true,
+			type: SettingItemType.Bool,
+			section: SECTION_NAME,
+			public: true,
+			label: "Activer l'archivage",
+			description:
+				'Décoché : le bouton "Archiver" et ses entrées de menu ne sont plus affichés (après redémarrage de '
+				+ 'Joplin), et la commande ne fait plus rien. Le bouton "Supprimer" n\'est pas concerné.',
+		},
 		[KEY_ARCHIVE_FORMAT]: {
 			value: DEFAULT_ARCHIVE_FORMAT,
 			type: SettingItemType.String,
@@ -55,9 +68,10 @@ export async function registerSettings(): Promise<void> {
 }
 
 export async function getSettings(): Promise<ArchiveSettings> {
-	const values = await joplin.settings.values([KEY_ARCHIVE_FORMAT, KEY_ARCHIVE_DATE]);
+	const values = await joplin.settings.values([KEY_ARCHIVE_ENABLED, KEY_ARCHIVE_FORMAT, KEY_ARCHIVE_DATE]);
 	const source = values[KEY_ARCHIVE_DATE] as string;
 	return {
+		enabled: values[KEY_ARCHIVE_ENABLED] !== false,
 		format: ((values[KEY_ARCHIVE_FORMAT] as string) || '').trim() || DEFAULT_ARCHIVE_FORMAT,
 		dateSource: source === 'created' || source === 'updated' ? source : 'archive',
 	};

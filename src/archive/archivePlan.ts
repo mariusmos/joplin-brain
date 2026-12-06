@@ -19,6 +19,13 @@ export function archivePathSegments(format: string, date: Date): string[] {
 	return path.split('/').map((segment) => segment.trim()).filter(Boolean);
 }
 
+/** Étiquette posée sur une note archivée : "ntbk: <carnet d'origine>". null si la note n'avait pas
+ * de carnet (titre vide). */
+export function originNotebookTag(folderTitle: string | undefined): string | null {
+	const title = (folderTitle ?? '').trim();
+	return title ? `ntbk: ${title}` : null;
+}
+
 export interface ArchiveFolder {
 	id: string;
 	title: string;

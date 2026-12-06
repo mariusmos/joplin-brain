@@ -400,9 +400,15 @@ Bouton « Archiver » dans la barre de la note (à gauche de la date), aussi
 dans le menu contextuel de la liste de notes (plusieurs notes à la fois),
 dans Outils > Organisation et dans le panneau mobile. Déplace la note, ou
 les notes sélectionnées, dans le carnet d'archive, créé avec ses parents
-s'il n'existe pas.
+s'il n'existe pas. Chaque note déplacée reçoit l'étiquette
+`ntbk: <carnet d'origine>` (titre du carnet direct, pas le chemin) ; une
+note déjà dans le carnet d'archive n'est pas réétiquetée.
 
 Réglages (section « Archivage ») :
+- `archiveEnabled`, « Activer l'archivage » (coché par défaut) : décoché,
+  le bouton et les entrées de menu d'Archiver ne sont pas créés au
+  démarrage (effet après redémarrage de Joplin), et la commande affiche
+  seulement un message. Supprimer n'est pas concerné.
 - `archiveFolderFormat`, « Carnet d'archive » : chemin depuis la racine,
   carnets séparés par `/`, par défaut `Archives/archive_{YYYY}`. Variables
   `{YYYY}`, `{YY}`, `{MM}`, `{DD}` (ou `<YYYY>`…). Les carnets existants
@@ -422,6 +428,46 @@ Organisation et dans le panneau mobile. Envoie la note, ou les notes sélectionn
 sans boîte de confirmation ; chaque suppression est notée dans le « Journal organisation ». Pas
 d'entrée dans le menu contextuel de la liste de notes, qui a déjà « Supprimer » de Joplin. Code :
 `archive/trash.ts`.
+
+### Replier le carnet
+
+Commande « Replier le carnet » (`fold.notes`). Elle reçoit soit l'id d'un
+carnet (menu contextuel des carnets : toutes ses notes directes, pas
+celles des sous-carnets), soit des ids de notes (menu contextuel de la
+liste de notes), soit rien (bouton de la barre de la note, Outils >
+Organisation, panneau mobile : notes sélectionnées). Chaque note reçoit
+l'étiquette `ntbk: <carnet>` (même forme que l'archivage) puis est
+déplacée dans le carnet parent de son carnet. Une note dont le carnet est
+à la racine reste en place. Le carnet replié n'est pas supprimé. API Data
+seulement, donc aussi sur mobile. Code : `fold/fold.ts`, logique pure dans
+`fold/foldPlan.ts`.
+
+### Transfert d'un carnet
+
+Bureau uniquement. Commande « Transférer le carnet » : menu contextuel des
+carnets (reçoit l'id du carnet), bouton de la barre de la note et Outils >
+Organisation (carnet sélectionné). Code : `transfer/transfer.ts` (envoi),
+`transfer/inbox.ts` (réception), logique pure dans `transfer/transferPlan.ts`.
+
+1. Deux dialogues : Joplin actuel ou secondaire, puis le profil cible.
+   Les instances sont des dossiers voisins : `joplin-desktop` et
+   `joplin-desktop-alt1` (option `--alt-instance-id=1`). Les profils sont
+   lus dans `profiles.json` ; le profil `default` est le dossier racine,
+   les autres `profile-<id>`. Dans le Joplin actuel, le profil ouvert
+   n'est pas proposé.
+2. Export JEX par la commande Joplin `exportFolders` (sous-carnets
+   compris) dans `<dataDir>/transfer-tmp`, puis copie dans
+   `<profil cible>/plugin-data/<id du plugin>/transfer-inbox`, sous un nom
+   `.part` renommé ensuite en `.jex`.
+3. Le carnet d'origine est renommé avec le suffixe `_exporté`.
+
+Un plugin ne peut ni ouvrir un autre profil, ni importer dans un profil
+fermé : l'import est fait par Organisation Tools dans le profil cible. Au
+démarrage (après 10 s) puis toutes les 30 s, `inbox.ts` importe chaque
+`.jex` de sa boîte par la commande `importFrom` (format `jex`), puis le
+range dans `done/` ou `failed/`. `importFrom` ne lève pas d'erreur en cas
+d'échec (elle affiche sa propre boîte) : la réussite se vérifie par
+l'apparition d'au moins un nouveau carnet.
 
 ### Structure enforcement
 

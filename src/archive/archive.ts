@@ -1,12 +1,13 @@
 // Archivage des notes : déplace chaque note dans le carnet d'archive (réglage "Carnet d'archive",
 // ex. Archives/archive_{YYYY}), en créant les carnets manquants. Voir archivePlan.ts pour le calcul
-// du chemin et la recherche des carnets existants.
+// du chemin et la recherche des carnets existants. Chaque note déplacée reçoit l'étiquette
+// "ntbk: <carnet d'origine>".
 
 import joplin from 'api';
-import { fetchFoldersWithParent, moveNoteToFolder } from '../joplinDataClient';
+import { addTagToNote, fetchFoldersWithParent, fetchTagsCache, getOrCreateTag, moveNoteToFolder } from '../joplinDataClient';
 import { logInfo, logWarn } from '../pluginLogger';
 import { appendJournal } from '../maintenance/journal';
-import { ArchiveFolder, archivePathSegments, resolveFolderPath } from './archivePlan';
+import { ArchiveFolder, archivePathSegments, originNotebookTag, resolveFolderPath } from './archivePlan';
 import { ArchiveSettings, getSettings } from './settings';
 
 export interface ArchiveResult {
@@ -45,6 +46,18 @@ async function ensureFolder(folders: ArchiveFolder[], segments: string[]): Promi
 	return parentId;
 }
 
+/** Pose "ntbk: <carnet d'origine>" sur la note. Un échec n'annule pas l'archivage : il est seulement
+ * consigné dans le log. */
+async function tagOriginNotebook(note: ArchivedNote, folders: ArchiveFolder[], tagsCache: Map<string, string>): Promise<void> {
+	const tagTitle = originNotebookTag(folders.find((folder) => folder.id === note.parent_id)?.title);
+	if (!tagTitle) return;
+	try {
+		await addTagToNote(await getOrCreateTag(tagTitle, tagsCache), note.id);
+	} catch (error) {
+		await logWarn(`Archivage : étiquette "${tagTitle}" non posée sur "${note.title}" (${note.id})`, error);
+	}
+}
+
 /** Titre (tel que réglé) du premier carnet du chemin d'archive, ex. "Archives" : exempté de
  * Structure enforcement (voir structureEnforcement.ts). */
 export async function archiveRootTitle(): Promise<string> {
@@ -55,6 +68,7 @@ export async function archiveNotes(noteIds: string[]): Promise<ArchiveResult> {
 	const settings = await getSettings();
 	const folders: ArchiveFolder[] = await fetchFoldersWithParent();
 	const result: ArchiveResult = { moved: new Map(), alreadyArchived: 0, errors: 0 };
+	let tagsCache: Map<string, string> | undefined;
 
 	for (const noteId of noteIds) {
 		try {
@@ -69,6 +83,8 @@ export async function archiveNotes(noteIds: string[]): Promise<ArchiveResult> {
 				continue;
 			}
 			await moveNoteToFolder(note.id, folderId);
+			tagsCache ??= await fetchTagsCache();
+			await tagOriginNotebook(note, folders, tagsCache);
 			result.moved.set(path, [...(result.moved.get(path) ?? []), note.title]);
 			await logInfo(`Archivage : "${note.title}" (${note.id}) déplacée dans "${path}".`);
 		} catch (error) {

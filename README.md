@@ -15,6 +15,8 @@ below. Requires Joplin 3.7 or later.
 - **Tools > Organisation** (desktop) or the **Organisation** panel (mobile) lists all commands.
 - **Archiver** (Archive) and **Supprimer** (Delete) buttons in the note toolbar; Archive is also in
   the note list context menu.
+- **Replier le carnet** (Fold a notebook) and **Transférer le carnet** (Transfer a notebook, desktop)
+  in the notebook context menu and the note toolbar.
 - Settings: **Options > Plugins > Organisation Tools**, one section per feature.
 
 Reports are written as notes in a notebook named `Organisation - <sync account>` (or
@@ -56,18 +58,38 @@ There is no dry run. Run it manually, and only once you have a backup.
 
 ### Archiver (Archive)
 
-![Archive button in the note toolbar](https://github.com/mariusmos/joplin-brain/blob/main/screenshots/archive-button2.png)
-
+![Archive button in the note toolbar](https://raw.githubusercontent.com/mariusmos/joplin-brain/main/screenshots/archive-button.png)
 
 Moves the selected notes to `Archives/archive_<year>`. The path is configurable, with the
 variables `{YYYY}`, `{YY}`, `{MM}` and `{DD}`, and missing notebooks are created. The date used can
-be the archive date (default), the creation date or the last update. Each move is logged.
+be the archive date (default), the creation date or the last update. Each archived note gets the
+tag `ntbk: <original notebook>`, so you can still tell where it came from. Each move is logged.
+Archiving can be turned off with the *Activer l'archivage* setting: the button and menu entries
+disappear after restarting Joplin.
 
 ### Supprimer (Delete)
 
 **Supprimer** button in the note toolbar, next to **Archiver**: moves the selected notes to Joplin's
 trash in one click, without a confirmation dialog. They can be restored from the trash. Each
 deletion is logged.
+
+### Replier le carnet (Fold a notebook)
+
+Moves notes one level up: each note gets the tag `ntbk: <its notebook>`, then moves to the parent of
+that notebook. Right-click a notebook to fold all its notes (sub-notebooks are left as they are), or
+use it on the selected notes with the **Replier le carnet** button in the note toolbar, the note list
+context menu or Tools > Organisation. Notes in a top-level notebook stay where they are. The emptied
+notebook is kept. Each move is logged.
+
+### Transférer le carnet (Transfer a notebook), desktop only
+
+Copies a notebook, with its sub-notebooks, to another profile: right-click the notebook, or use the
+**Transférer le carnet** button in the note toolbar. You choose this Joplin or the secondary Joplin
+(the instance started with `--alt-instance-id=1`), then the target profile. The notebook is exported
+as a JEX file into the target profile's inbox, and the original notebook is renamed with the suffix
+`_exporté`. Organisation Tools must be installed in the target profile: it imports the file when the
+profile is opened, or within 30 seconds if it is already open. Imported files are kept in the
+plugin's data folder (`transfer-inbox/done`).
 
 ### Maintenance générale (General maintenance)
 
@@ -118,8 +140,10 @@ is logged in the note **Journal organisation**, with the date and the device.
 |---|---|---|
 | Resource check | adds and removes its own tags; local search replaces missing attachment files | manual; local search off |
 | Deduplication | moves duplicate notes to the trash, copies tags | manual only |
-| Archive | moves notes, creates notebooks | on click |
+| Archive | moves notes, creates notebooks, adds the `ntbk: …` tag | on click |
 | Delete | moves notes to the trash, no confirmation | on click |
+| Fold a notebook | adds the `ntbk: …` tag, moves notes to the parent notebook | on click |
+| Transfer a notebook | renames the notebook (`_exporté`); in the target profile, imports it | on click |
 | Structure enforcement | moves root notebooks | off |
 | Delete empty notebooks | moves empty notebooks to the trash | off |
 | Notes without a notebook | moves those notes | off |

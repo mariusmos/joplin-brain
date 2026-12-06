@@ -1,4 +1,4 @@
-import { archivePathSegments, resolveFolderPath } from './archivePlan';
+import { archivePathSegments, originNotebookTag, resolveFolderPath } from './archivePlan';
 
 const date = new Date(2026, 10, 20, 12, 43);
 
@@ -10,6 +10,17 @@ describe('archivePathSegments', () => {
 	test('variables entre accolades ou chevrons, segments vides ignorés', () => {
 		expect(archivePathSegments(' Archives / {YYYY} / <MM>-{DD} / ', date)).toEqual(['Archives', '2026', '11-20']);
 		expect(archivePathSegments('Old/arch_{YY}', date)).toEqual(['Old', 'arch_26']);
+	});
+});
+
+describe('originNotebookTag', () => {
+	test("nom du carnet d'origine, espaces retirés", () => {
+		expect(originNotebookTag(' Projets ')).toBe('ntbk: Projets');
+	});
+
+	test("pas de carnet : pas d'étiquette", () => {
+		expect(originNotebookTag('')).toBeNull();
+		expect(originNotebookTag(undefined)).toBeNull();
 	});
 });
 
